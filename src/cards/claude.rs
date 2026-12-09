@@ -413,6 +413,8 @@ impl ClaudeCard {
         // notch's maximum height: the list scrolls in place instead.
         let options = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
+            .overlay_scrolling(false)
+            .css_classes(["claude-options"])
             .propagate_natural_height(true)
             .max_content_height(OPTIONS_MAX_H)
             .child(&list)

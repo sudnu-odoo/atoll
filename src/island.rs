@@ -29,11 +29,9 @@ use crate::water;
 /// Body sizes (without the ears) for each state.
 /// Wide enough to cover GNOME's whole date and time in the bar.
 pub const COLLAPSED: (f64, f64) = (250.0, 32.0);
-// Expanded cards keep a 52px margin each side (see style.css) for the page
-// arrows and the settings button, with room to spare around them.
-// Cards end ~10px above the bottom edge. The tabs, clock and settings button
-// share the top row of every card, at a fixed spot: the notch hangs from the
-// top of the screen, so things there never move when cards change size.
+// Expanded content uses 32px side margins. A fixed, labeled navigation
+// strip stays in place while cards change width; there is no second set
+// of carousel arrows competing with the destinations.
 /// Top of the shared row, matching the cards' 16px top padding.
 const TOP_ROW_Y: i32 = 32;
 /// The clock sits above the tabs, centered in the strip over the GNOME bar,
@@ -41,12 +39,8 @@ const TOP_ROW_Y: i32 = 32;
 const CLOCK_Y: i32 = 4;
 /// Height of that row (tabs, gear, clock all share it).
 const TOP_ROW_H: i32 = 26;
-/// Top of the ‹ › page arrows, the same on every card.
-const ARROWS_Y: i32 = 96;
-/// The tab strip starts this far left of the notch's center, on every card.
-/// Centering it instead would shift every tab whenever the named tab's
-/// label changes length.
-const TABS_LEFT_OF_CENTER: i32 = 170;
+/// Vertical anchor for the lyrics translation action.
+const TRANSLATE_Y: i32 = 96;
 /// x, y, width, height in island coordinates.
 type Rect = (f64, f64, f64, f64);
 
@@ -65,11 +59,11 @@ fn tab(page: &str) -> (&'static str, &'static str) {
     match page {
         "music" => ("atoll-headphones-symbolic", "Music"),
         "idle" => ("atoll-clock-symbolic", "Clock"),
-        "controls" => ("atoll-controls-symbolic", "Controls"),
-        "notifications" => ("atoll-bell-symbolic", "Notifications"),
+        "controls" => ("atoll-controls-symbolic", "System"),
+        "notifications" => ("atoll-bell-symbolic", "Inbox"),
         "calendar" => ("atoll-event-symbolic", "Calendar"),
         "water" => ("atoll-drop-symbolic", "Water"),
-        "todo" => ("atoll-tasks-symbolic", "To-do"),
+        "todo" => ("atoll-tasks-symbolic", "Tasks"),
         "shelf" => ("atoll-tray-symbolic", "Shelf"),
         _ => ("atoll-circle-symbolic", ""),
     }
@@ -77,18 +71,18 @@ fn tab(page: &str) -> (&'static str, &'static str) {
 
 /// How long "no track" must last before the music card goes away.
 const MUSIC_GONE_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
-pub const EXPANDED_MUSIC: (f64, f64) = (568.0, 244.0);
-pub const EXPANDED_LYRICS: (f64, f64) = (868.0, 244.0);
-pub const EXPANDED_WATER: (f64, f64) = (568.0, 228.0);
-pub const EXPANDED_IDLE: (f64, f64) = (568.0, 162.0);
-pub const EXPANDED_TODO: (f64, f64) = (568.0, 228.0);
+pub const EXPANDED_MUSIC: (f64, f64) = (568.0, 280.0);
+pub const EXPANDED_LYRICS: (f64, f64) = (868.0, 280.0);
+pub const EXPANDED_WATER: (f64, f64) = (568.0, 256.0);
+pub const EXPANDED_IDLE: (f64, f64) = (568.0, 224.0);
+pub const EXPANDED_TODO: (f64, f64) = (568.0, 344.0);
 /// Wider than the rest: month grid and day agenda side by side.
-pub const EXPANDED_CALENDAR: (f64, f64) = (680.0, 274.0);
-pub const EXPANDED_SHELF: (f64, f64) = (568.0, 228.0);
-pub const EXPANDED_CONTROLS: (f64, f64) = (568.0, 228.0);
-pub const EXPANDED_NOTIFICATIONS: (f64, f64) = (568.0, 282.0);
+pub const EXPANDED_CALENDAR: (f64, f64) = (680.0, 302.0);
+pub const EXPANDED_SHELF: (f64, f64) = (568.0, 256.0);
+pub const EXPANDED_CONTROLS: (f64, f64) = (568.0, 256.0);
+pub const EXPANDED_NOTIFICATIONS: (f64, f64) = (568.0, 310.0);
 /// No notifications: as short as the other cards.
-pub const EXPANDED_NOTIFICATIONS_EMPTY: (f64, f64) = (568.0, 228.0);
+pub const EXPANDED_NOTIFICATIONS_EMPTY: (f64, f64) = (568.0, 256.0);
 /// Claude prompts: fixed width, height grows with the content up to
 /// CLAUDE_MAX_H (long questions, many options).
 pub const EXPANDED_CLAUDE: (f64, f64) = (600.0, 206.0);
@@ -198,8 +192,6 @@ pub struct Island {
     features: Features,
     /// Index into `pages()` of the expanded card being shown.
     page: Cell<usize>,
-    prev: gtk::Button,
-    next: gtk::Button,
     dots: gtk::Box,
     /// The current tab's pink pill, drawn under the tabs so it can glide
     /// from one tab to the next.
@@ -209,7 +201,7 @@ pub struct Island {
     pill_tick: RefCell<Option<gtk::TickCallbackId>>,
     /// The tab buttons, and the cards they were built for.
     #[allow(clippy::type_complexity)]
-    tabs: RefCell<(Vec<&'static str>, Vec<(gtk::Button, gtk::Revealer)>)>,
+    tabs: RefCell<(Vec<&'static str>, Vec<gtk::Button>)>,
     /// Sizes the notifications card (short when there's nothing).
     notifications_empty: Cell<bool>,
     /// Direction of the card switch in progress, for the slide.
@@ -391,21 +383,13 @@ impl Island {
         // Page arrows and dots float over the card. They're separate overlay
         // children (not one full-size layer) so they never block clicks on
         // the card itself.
-        let prev = control_button(&["pager"], Some("atoll-left-symbolic"));
-        let next = control_button(&["pager"], Some("atoll-right-symbolic"));
         // Card tabs: an icon per card, the current one named; click to jump.
         let dots = gtk::Box::builder()
             .css_classes(["tabs"])
             .spacing(4)
-            .halign(Align::Start)
-            .margin_start(WIN_W / 2 - TABS_LEFT_OF_CENTER)
+            .halign(Align::Center)
             .valign(Align::Start)
             .build();
-        for (w, h) in [(&prev, Align::Start), (&next, Align::End)] {
-            w.set_halign(h);
-            w.set_valign(Align::Start);
-            w.set_visible(false);
-        }
         dots.set_visible(false);
         let gear = control_button(&["pager", "gear"], Some("atoll-settings-symbolic"));
         gear.set_tooltip_text(Some("Atoll settings"));
@@ -418,30 +402,22 @@ impl Island {
 
         let root = gtk::Overlay::builder().child(&notch).build();
         root.add_overlay(&stack);
-        root.add_overlay(&prev);
-        root.add_overlay(&next);
         // Added before the tabs, so it's drawn beneath them.
         let pill: Rc<Cell<Option<Rect>>> = Rc::default();
         let indicator = DrawingArea::builder().can_target(false).build();
         let p = pill.clone();
         indicator.set_draw_func(move |_, cr, _, _| {
             let Some((x, y, w, h)) = p.get() else { return };
-            let r = h / 2.0;
+            let r = 8.0;
             cr.new_sub_path();
-            cr.arc(
-                x + w - r,
-                y + r,
-                r,
-                -std::f64::consts::FRAC_PI_2,
-                std::f64::consts::FRAC_PI_2,
-            );
-            cr.arc(
-                x + r,
-                y + r,
-                r,
-                std::f64::consts::FRAC_PI_2,
-                3.0 * std::f64::consts::FRAC_PI_2,
-            );
+            for (cx, cy, start) in [
+                (x + w - r, y + r, -FRAC_PI_2),
+                (x + w - r, y + h - r, 0.0),
+                (x + r, y + h - r, FRAC_PI_2),
+                (x + r, y + r, 2.0 * FRAC_PI_2),
+            ] {
+                cr.arc(cx, cy, r, start, start + FRAC_PI_2);
+            }
             cr.close_path();
             let (pr, pg, pb) = crate::palette::pink();
             cr.set_source_rgba(pr, pg, pb, 0.2);
@@ -494,8 +470,6 @@ impl Island {
             claude,
             features,
             page: Cell::new(0),
-            prev,
-            next,
             dots,
             indicator,
             pill,
@@ -565,7 +539,16 @@ impl Island {
         let Some(renderer) = root.native().and_then(|n| n.renderer()) else {
             return false;
         };
-        let texture = renderer.render_texture(node, None);
+        // Export the visible notch, including its ears, rather than the
+        // large transparent X11 window reserved for every card size.
+        let (width, height) = self.size.get();
+        let viewport = gtk::graphene::Rect::new(
+            ((f64::from(WIN_W) - width) / 2.0 - EAR) as f32,
+            0.0,
+            (width + 2.0 * EAR) as f32,
+            height as f32,
+        );
+        let texture = renderer.render_texture(node, Some(&viewport));
         match texture.save_to_png(path) {
             Ok(()) => tracing::info!("preview saved to {}", path.display()),
             Err(e) => tracing::warn!("preview: cannot save {}: {e}", path.display()),
@@ -577,6 +560,24 @@ impl Island {
     /// keeps it open, so layouts can be checked with a screenshot instead
     /// of hovering.
     pub fn show_for_debugging(self: &Rc<Self>, page: &str) {
+        // Deterministic media content for visual checks without a player or
+        // network lookup. This path is unavailable in a normal app session.
+        if crate::preview::active() && matches!(page, "music" | "lyrics") {
+            let track = crate::services::mpris::NowPlaying {
+                player: "Preview".into(),
+                title: "A walk through the city".into(),
+                artist: "Evening Radio".into(),
+                album: "After hours".into(),
+                art_url: None,
+                track_id: None,
+                length: Some(Duration::from_secs(237)),
+                playing: false,
+                position: Duration::from_secs(83),
+                at: std::time::Instant::now(),
+            };
+            self.music.update(&track);
+            self.set_has_music(true);
+        }
         let page = match page {
             "todo-add" | "todo-edit" => {
                 self.todo.show_form_for_debugging(page == "todo-edit");
@@ -1131,18 +1132,6 @@ impl Island {
 
     fn connect_pager(self: &Rc<Self>) {
         self.me.replace(Rc::downgrade(self));
-        let weak = Rc::downgrade(self);
-        self.prev.connect_clicked(move |_| {
-            if let Some(i) = weak.upgrade() {
-                i.go(-1);
-            }
-        });
-        let weak = Rc::downgrade(self);
-        self.next.connect_clicked(move |_| {
-            if let Some(i) = weak.upgrade() {
-                i.go(1);
-            }
-        });
         // Scrolling over the card flips pages too, like a carousel.
         let scroll = gtk::EventControllerScroll::new(
             gtk::EventControllerScrollFlags::BOTH_AXES | gtk::EventControllerScrollFlags::DISCRETE,
@@ -1160,7 +1149,7 @@ impl Island {
         self.stack.add_controller(scroll);
     }
 
-    /// Places the arrows and dots on the settled card, or hides them.
+    /// Places the shared navigation on the settled card, or hides it.
     fn show_pager(&self, visible: bool) {
         // The gear sits in the top-right corner of every expanded card. That
         // is over the GNOME bar, so its clicks arrive via `on_click`.
@@ -1170,17 +1159,13 @@ impl Island {
             .set_visible(visible && self.expanded_page().0 != "idle");
         if visible {
             let w = self.expanded_page().1 .0;
-            // Same column as the › arrow below it.
-            self.gear.set_margin_end((WIN_W - w as i32) / 2 + 8);
+            self.gear.set_margin_end((WIN_W - w as i32) / 2 + 24);
             // On the tab row.
             self.gear.set_margin_top(TOP_ROW_Y);
         }
         let lyrics_open = visible && self.expanded_page() == ("music", EXPANDED_LYRICS);
         self.translate_button.set_visible(lyrics_open);
-        let pages = self.pages();
-        let show = visible && pages.len() > 1;
-        self.prev.set_visible(show);
-        self.next.set_visible(show);
+        let show = visible;
         self.dots.set_visible(show);
         self.indicator.set_visible(show);
         if !show {
@@ -1190,18 +1175,14 @@ impl Island {
         let inset = (WIN_W - w as i32) / 2 + 8;
         // One height on every card (centering on the content made them jump
         // as cards changed size); below the GNOME bar, where clicks reach us.
-        let top = ARROWS_Y;
-        self.prev.set_margin_start(inset);
-        self.prev.set_margin_top(top);
-        self.next.set_margin_end(inset);
-        self.next.set_margin_top(top);
+        let top = TRANSLATE_Y;
         self.translate_button.set_margin_end(inset);
         self.translate_button.set_margin_top(top + 48);
         self.fill_tabs();
     }
 
-    /// One tab per card, the current one named. The strip is centered at the
-    /// top, so it stays put while the notch morphs between cards.
+    /// Fixed icon-and-label destinations keep their hit areas in place
+    /// while the content changes below them.
     fn fill_tabs(&self) {
         let pages = self.pages();
         self.dots.set_margin_top(TOP_ROW_Y);
@@ -1216,26 +1197,13 @@ impl Island {
             for (i, name) in names.iter().enumerate() {
                 let (icon, label) = tab(name);
                 let button = control_button(&["tab"], None);
-                let content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+                let content = gtk::Box::new(gtk::Orientation::Vertical, 4);
                 content.append(&gtk::Image::from_icon_name(icon));
-                // The name slides open on the current tab and closed on the
-                // one being left, so the highlight appears to travel.
-                let name_label = gtk::Label::builder().label(label).margin_start(6).build();
-                let reveal = gtk::Revealer::builder()
-                    .transition_type(gtk::RevealerTransitionType::SlideRight)
-                    .transition_duration(SLIDE_MS)
-                    .child(&name_label)
-                    .visible(false)
+                let name_label = gtk::Label::builder()
+                    .label(label)
+                    .css_classes(["tab-label"])
                     .build();
-                // Closed, it still kept a few pixels, so hovering an icon-only
-                // tab showed a lopsided pill: once the name has slid shut, the
-                // revealer leaves the layout.
-                reveal.connect_child_revealed_notify(|r| {
-                    if !r.reveals_child() && !r.is_child_revealed() {
-                        r.set_visible(false);
-                    }
-                });
-                content.append(&reveal);
+                content.append(&name_label);
                 button.set_child(Some(&content));
                 button.set_tooltip_text(Some(label));
                 let me = self.me.borrow().clone();
@@ -1245,31 +1213,25 @@ impl Island {
                     }
                 });
                 self.dots.append(&button);
-                built.push((button, reveal));
+                built.push(button);
             }
             self.tabs.replace((names.clone(), built));
         }
         let current = self.page.get().min(names.len().saturating_sub(1));
-        for (i, (button, reveal)) in self.tabs.borrow().1.iter().enumerate() {
+        for (i, button) in self.tabs.borrow().1.iter().enumerate() {
             let on = i == current;
             if on {
                 button.add_css_class("current");
             } else {
                 button.remove_css_class("current");
             }
-            // The current tab already shows its name.
-            button.set_has_tooltip(!on);
-            if on {
-                reveal.set_visible(true);
-            }
-            reveal.set_reveal_child(on);
+            button.set_has_tooltip(false);
         }
         self.glide_pill();
     }
 
-    /// Moves the pink pill to the current tab: from where it is, it glides
-    /// (position and width together, as the tab's name opens); the first
-    /// time it simply appears there.
+    /// Glides the selection behind the fixed destinations. On first open
+    /// it appears in place rather than sliding in from the edge.
     fn glide_pill(&self) {
         self.indicator.set_visible(true);
         let Some(me) = self.me.borrow().upgrade() else {
@@ -1289,8 +1251,7 @@ impl Island {
             let t0 = *start.get().get_or_insert(now);
             start.set(Some(t0));
             let t = ((now - t0) as f64 / (f64::from(SLIDE_MS) * 1000.0)).clamp(0.0, 1.0);
-            // The target is read every frame: the new tab widens while its
-            // name slides open.
+            // Read layout every frame so changes in font scale stay aligned.
             let Some(to) = island.current_tab_rect() else {
                 return glib::ControlFlow::Continue;
             };
@@ -1321,7 +1282,7 @@ impl Island {
         let button = tabs
             .1
             .get(self.page.get().min(tabs.1.len().checked_sub(1)?))?;
-        let b = button.0.compute_bounds(&self.root)?;
+        let b = button.compute_bounds(&self.root)?;
         Some((
             f64::from(b.x()),
             f64::from(b.y()),

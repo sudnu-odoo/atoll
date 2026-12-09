@@ -42,8 +42,11 @@ pub fn read<T: DeserializeOwned>(path: &Path) -> Result<Option<T>, String> {
 
 /// Writes via a temp file and rename, so a crash mid-write never leaves a
 /// truncated file behind.
-pub fn write<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
+pub fn write<T: Serialize + DeserializeOwned>(path: &Path, value: &T) -> Result<(), String> {
     let fail = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    // A failed load falls back to an empty in-memory store. Never let a
+    // later edit replace the original data that the user could recover.
+    read::<T>(path).map_err(|e| format!("refusing to overwrite unreadable data: {e}"))?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| fail(&e))?;
     }
@@ -82,5 +85,16 @@ mod tests {
         std::fs::create_dir_all(broken.parent().unwrap()).unwrap();
         std::fs::write(&broken, b"{ not json").unwrap();
         assert!(read::<Vec<i32>>(&broken).is_err());
+        assert!(write(&broken, &vec![1, 2]).is_err());
+        assert_eq!(std::fs::read(&broken).unwrap(), b"{ not json");
+    }
+
+    #[test]
+    fn valid_json_with_the_wrong_shape_is_preserved() {
+        let path = data_file("store-wrong-shape.json").unwrap();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, br#"{"tasks":"recover me"}"#).unwrap();
+        assert!(write(&path, &vec![1, 2]).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), br#"{"tasks":"recover me"}"#);
     }
 }

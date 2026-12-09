@@ -65,7 +65,7 @@ window.island {
 
 /* Expanded: nothing playing */
 .idle-card {
-  padding: 16px 52px 14px;
+  padding: 16px 32px 24px;
 }
 /* The one display style for a big number (clock, to-do count, water). */
 .big-clock,
@@ -76,20 +76,21 @@ window.island {
   font-weight: 300;
 }
 .big-clock {
-  /* Air between the shared top row (tabs) and the time. */
-  margin-top: 12px;
   font-family: "JetBrainsMono Nerd Font Mono";
-  font-size: 30px;
+  font-size: 42px;
   font-weight: 300;
-  letter-spacing: 2px;
+  letter-spacing: -1px;
 }
+.clock-weekday { font-size: 14px; color: @muted; }
+.clock-date { font-size: 18px; font-weight: 500; color: @text; }
+.todo-heading { font-size: 20px; font-weight: 500; color: @text; }
+.todo-summary { font-size: 13px; color: @muted; }
 .idle-card .caps { margin-top: 4px; }
 
 /* Expanded: music */
-/* 52px side padding: the page arrows and settings button sit in this
-   margin (8px in, 26px wide), leaving ~18px of air before the content. */
+/* Align card content to the same 32px inset as the navigation. */
 .player {
-  padding: 4px 52px 12px;
+  padding: 4px 32px 20px;
 }
 /* The shared top row's slot (tabs, clock), above player and lyrics. */
 .music-card > .card-top {
@@ -102,7 +103,7 @@ window.island {
 /* Every card's reserved slot for the shared rows: the clock (over the
    GNOME bar) and the tabs below it. Card content starts under both. */
 .card-top {
-  min-height: 48px;
+  min-height: 64px;
 }
 .claude-top {
   min-height: 26px;
@@ -173,7 +174,7 @@ window.island {
 /* Same top padding as the music card, so every card's top row (and the
    settings button centered on it) lines up. */
 .water-card {
-  padding: 16px 52px 14px;
+  padding: 16px 32px 24px;
 }
 .water-card > box:last-child {
   margin-top: 10px;
@@ -226,8 +227,8 @@ button.control.pager {
   min-width: 26px;
   min-height: 26px;
   -gtk-icon-size: 18px;
-  background-color: alpha(@bg_raised, 0.6);
-  color: @lavender;
+  background-color: transparent;
+  color: @muted;
 }
 button.control.pager.translate {
   -gtk-icon-size: 16px;
@@ -237,32 +238,30 @@ button.control.pager.translate.on {
   color: @pink;
 }
 /* Card tabs under the cards: quiet icons, the current card lit in pink. */
+/* Fixed destinations keep their names and hit areas when selected. */
 button.control.tab {
-  min-width: 30px;
-  min-height: 26px;
-  padding: 0 8px;
-  border-radius: 999px;
-  -gtk-icon-size: 14px;
+  min-width: 48px;
+  min-height: 40px;
+  margin: 0;
+  padding: 4px;
+  border-radius: 8px;
+  -gtk-icon-size: 16px;
   background-color: transparent;
-  color: alpha(@lavender, 0.8);
+  color: @muted;
   transition: background-color 150ms ease-out, color 150ms ease-out;
 }
+.tab-label { font-size: 11px; font-weight: 500; letter-spacing: 0; }
 button.control.tab:hover {
-  background-color: alpha(@bg_raised, 0.7);
+  background-color: alpha(@bg_raised, 0.4);
   color: @text;
 }
-/* The pink pill itself is drawn underneath and glides between tabs. */
 button.control.tab.current,
 button.control.tab.current:hover {
-  font-size: 12px;
-  font-weight: 500;
   background-color: transparent;
   color: @pink;
 }
-button.control.tab.current label,
-button.control.tab.current image {
-  color: inherit;
-}
+button.control.tab label,
+button.control.tab image { color: inherit; }
 
 /* Peeks: short notifications (bluetooth, charger). */
 /* Centered in the whole notch: a peek has no buttons, so it doesn't need
@@ -504,7 +503,7 @@ button.option-row:checked .option-label {
   color: @muted;
 }
 
-/* To-do card (Nusa's to-do layout, Atoll's palette) */
+/* Tasks: one summary header and a full-width working area. */
 .todo-icon {
   -gtk-icon-size: 13px;
   color: @lavender;
@@ -521,10 +520,11 @@ button.option-row:checked .option-label {
   margin-top: 2px;
 }
 .todo-actions {
-  margin-top: 12px;
+  margin-top: 0;
 }
 button.control.todo-action {
-  min-height: 28px;
+  min-height: 32px;
+  margin-top: 0;
   padding: 0 8px;
   border-radius: 8px;
   -gtk-icon-size: 15px;
@@ -532,8 +532,12 @@ button.control.todo-action {
   font-weight: 500;
   color: @lavender;
 }
-button.control.todo-action.add image {
+button.control.todo-action.add {
+  background-color: alpha(@pink, 0.16);
   color: @pink;
+}
+button.control.todo-action.add image {
+  color: inherit;
 }
 button.control.todo-action:hover {
   background-color: alpha(@bg_raised, 0.7);
@@ -543,18 +547,18 @@ button.control.todo-action.on {
 }
 /* Rows: check, title, time range underneath. */
 button.todo-row {
-  padding: 5px 12px;
+  padding: 10px 12px;
   border: none;
-  border-radius: 10px;
+  border-radius: 8px;
   box-shadow: none;
-  background-color: alpha(@bg_raised, 0.5);
+  background-color: transparent;
   transition: background-color 150ms ease-out;
 }
 button.todo-row:hover {
-  background-color: alpha(@bg_raised, 0.85);
+  background-color: alpha(@bg_raised, 0.5);
 }
 button.todo-row.done {
-  background-color: alpha(@pink, 0.16);
+  background-color: transparent;
 }
 .todo-text {
   color: @text; /* not the desktop theme\'s button text */
@@ -583,12 +587,14 @@ button.todo-row.done .todo-check {
   -gtk-icon-size: 14px;
   color: @muted;
 }
-.todo-scroller scrollbar {
+.todo-scroller scrollbar,
+.claude-options scrollbar {
   background: none;
   border: none;
   margin-left: 6px;
 }
-.todo-scroller scrollbar slider {
+.todo-scroller scrollbar slider,
+.claude-options scrollbar slider {
   min-width: 3px;
   border-radius: 2px;
   background-color: alpha(@text, 0.7);
@@ -596,7 +602,7 @@ button.todo-row.done .todo-check {
 /* Form */
 .todo-field {
   min-height: 32px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid alpha(@bg_raised, 0.9);
   background-color: alpha(@bg_raised, 0.5);
   color: @text;
@@ -626,7 +632,7 @@ entry.todo-field image {
 }
 /* Time placeholders must not read as a time already typed in. */
 entry.todo-digits > text > placeholder {
-  color: alpha(@muted, 0.55);
+  color: @muted;
 }
 .todo-time-field {
   padding: 0 10px;
@@ -651,12 +657,13 @@ entry.todo-digits {
   margin: 0 2px;
 }
 /* Delete, Cancel and Save: one height, one shape, one line. */
-.todo-form-buttons > button {
+.todo-form-buttons > button,
+.todo-form-buttons > button.control {
   min-height: 32px;
   margin: 0; /* button.control's top margin is for the music controls */
   padding-top: 0;
   padding-bottom: 0;
-  border-radius: 999px;
+  border-radius: 8px;
 }
 button.todo-text-button {
   padding: 0 16px;
@@ -872,7 +879,7 @@ window.settings .settings-card > box > .settings-row:not(:last-child) {
 
 /* Controls card (quick settings) */
 .qs-tile {
-  border-radius: 14px;
+  border-radius: 8px;
   background-color: alpha(@bg_raised, 0.6);
 }
 .qs-tile:hover {
@@ -885,7 +892,7 @@ button.control.qs-toggle {
   min-height: 34px;
   padding: 0 4px 0 10px;
   margin: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   background: none;
   -gtk-icon-size: 18px;
 }
@@ -894,7 +901,7 @@ button.control.qs-more {
   min-height: 34px;
   margin: 0;
   padding: 0;
-  border-radius: 0 14px 14px 0;
+  border-radius: 0 8px 8px 0;
   -gtk-icon-size: 16px;
   color: @lavender;
   background: none;
@@ -992,4 +999,20 @@ button.qs-item.busy .qs-subtitle {
 }
 button.notif-row {
   padding: 8px 12px;
+}
+
+/* Keep feedback explicit even though the notch normally leaves keyboard
+   focus with the desktop. Forms take focus only after a user opens them. */
+window.island button:focus-visible {
+  outline: 2px solid @lavender;
+  outline-offset: 2px;
+}
+window.island button:active {
+  box-shadow: inset 0 0 0 2px alpha(@text, 0.25);
+}
+scale:focus-visible slider {
+  opacity: 1;
+}
+button.todo-row.done:hover {
+  background-color: alpha(@bg_raised, 0.5);
 }

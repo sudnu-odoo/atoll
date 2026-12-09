@@ -357,7 +357,10 @@ fn parse_stamp(s: &str) -> Option<Duration> {
     let (min, sec) = s.split_once(':')?;
     let min: u64 = min.trim().parse().ok()?;
     let sec: f64 = sec.trim().parse().ok()?;
-    Some(Duration::from_secs(min * 60) + Duration::from_secs_f64(sec.max(0.0)))
+    if !(0.0..60.0).contains(&sec) {
+        return None;
+    }
+    Duration::from_secs(min.checked_mul(60)?).checked_add(Duration::try_from_secs_f64(sec).ok()?)
 }
 
 #[cfg(test)]
@@ -372,6 +375,16 @@ mod tests {
             .map(|l| (l.at.as_millis(), l.text.as_str()))
             .collect();
         assert_eq!(got, vec![(1500, "a"), (2000, ""), (3000, "b"), (5250, "b")]);
+    }
+
+    #[test]
+    fn malformed_timestamps_are_skipped_without_panicking() {
+        for stamp in ["1:inf", "1:NaN", "1:-1", "1:60", "18446744073709551615:00"] {
+            assert_eq!(parse_stamp(stamp), None, "{stamp}");
+        }
+        let lines = parse_lrc("[1:inf]bad\n[00:02]good");
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].text, "good");
     }
 
     #[test]

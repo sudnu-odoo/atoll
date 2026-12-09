@@ -193,7 +193,8 @@ fn seconds_into_minute() -> u32 {
 /// "HH:MM" -> minutes since midnight.
 fn minutes(hhmm: &str) -> Option<u32> {
     let (h, m) = hhmm.split_once(':')?;
-    Some(h.parse::<u32>().ok()? * 60 + m.parse::<u32>().ok()?)
+    let (h, m) = (h.parse::<u32>().ok()?, m.parse::<u32>().ok()?);
+    (h < 24 && m < 60).then(|| h * 60 + m)
 }
 
 /// Lenient time input: "15:30", "9:05", "1530", "930", "3pm", "3:30 pm".
@@ -210,6 +211,11 @@ pub fn parse_time(input: &str) -> Option<String> {
     } else {
         (s, false, false)
     };
+    // The compact form is split by byte offset. Reject non-ASCII input
+    // first so pasted Unicode can never split a UTF-8 character and panic.
+    if !s.is_ascii() {
+        return None;
+    }
     let (h, m): (u32, u32) = match s.split_once(['.', ':']) {
         Some((h, m)) => (h.parse().ok()?, m.parse().ok()?),
         None if s.len() >= 3 => {
@@ -218,6 +224,9 @@ pub fn parse_time(input: &str) -> Option<String> {
         }
         None => (s.parse().ok()?, 0),
     };
+    if (pm || am) && !(1..=12).contains(&h) {
+        return None;
+    }
     let h = match (pm, am, h) {
         (true, _, 1..=11) => h + 12,
         (_, true, 12) => 0,
@@ -327,6 +336,10 @@ mod tests {
             ("25:00", None),
             ("9:75", None),
             ("soon", None),
+            ("あ1", None),
+            ("1💧", None),
+            ("0pm", None),
+            ("13am", None),
         ] {
             assert_eq!(parse_time(input).as_deref(), want, "{input}");
         }
@@ -421,5 +434,8 @@ mod tests {
         assert_eq!(minutes("00:00"), Some(0));
         assert_eq!(minutes("15:30"), Some(930));
         assert_eq!(minutes("nope"), None);
+        assert_eq!(minutes("24:00"), None);
+        assert_eq!(minutes("12:60"), None);
+        assert_eq!(minutes("4294967295:00"), None);
     }
 }

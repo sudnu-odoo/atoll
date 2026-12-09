@@ -48,6 +48,8 @@ pub struct ControlsCard {
     on_dnd: Rc<dyn Fn(bool)>,
     power: Tile,
     lock: Tile,
+    grid: gtk::Grid,
+    layout: Cell<u8>,
     menu_title: Label,
     menu_list: gtk::Box,
     password_row: gtk::Box,
@@ -181,6 +183,8 @@ impl ControlsCard {
             on_dnd: Rc::new(on_dnd),
             power,
             lock,
+            grid,
+            layout: Cell::new(u8::MAX),
             menu_title,
             menu_list,
             password_row,
@@ -480,6 +484,31 @@ impl ControlsCard {
             }),
         );
         self.lock.root.set_visible(s.can_lock);
+        // Missing services should not leave holes in a fixed-position grid.
+        // Reflow only when availability changes, preserving normal updates
+        // and the pointer's position over a control.
+        let tiles = [
+            &self.wifi,
+            &self.bluetooth,
+            &self.airplane,
+            &self.power,
+            &self.dnd,
+            &self.lock,
+        ];
+        let mask = tiles.iter().enumerate().fold(0, |mask, (i, tile)| {
+            mask | (u8::from(tile.root.is_visible()) << i)
+        });
+        if self.layout.replace(mask) != mask {
+            for tile in &tiles {
+                if tile.root.parent().is_some() {
+                    self.grid.remove(&tile.root);
+                }
+            }
+            for (i, tile) in tiles.iter().filter(|t| t.root.is_visible()).enumerate() {
+                self.grid
+                    .attach(&tile.root, (i % 2) as i32, (i / 2) as i32, 1, 1);
+            }
+        }
 
         if let Some((menu, items)) = &s.menu {
             self.fill_menu(*menu, items);

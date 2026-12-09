@@ -52,6 +52,7 @@ pub struct MusicCard {
     pub root: gtk::Box,
     player: gtk::Box,
     cover: Cover,
+    art_fallback: gtk::Image,
     title: Label,
     subtitle: Label,
     elapsed: Label,
@@ -97,6 +98,14 @@ impl MusicCard {
             .hexpand(true)
             .build();
         let cover = Cover::new(COVER, 14.0);
+        let art_fallback = gtk::Image::builder()
+            .icon_name("atoll-headphones-symbolic")
+            .pixel_size(32)
+            .css_classes(["lavender"])
+            .can_target(false)
+            .build();
+        let artwork = gtk::Overlay::builder().child(&cover.area).build();
+        artwork.add_overlay(&art_fallback);
         let text_label = |class: &str| {
             Label::builder()
                 .css_classes([class])
@@ -126,7 +135,7 @@ impl MusicCard {
 
         // The cover spans the top row and the title, like a header block.
         let header = gtk::Grid::builder().column_spacing(18).build();
-        header.attach(&cover.area, 0, 0, 1, 1);
+        header.attach(&artwork, 0, 0, 1, 1);
         header.attach(&text, 1, 0, 1, 1);
 
         let elapsed = Label::builder().css_classes(["time"]).xalign(0.0).build();
@@ -239,6 +248,7 @@ impl MusicCard {
             root,
             player,
             cover,
+            art_fallback,
             title,
             subtitle,
             elapsed,
@@ -343,6 +353,7 @@ impl MusicCard {
 
     pub fn set_art(&self, art: Option<&gdk::Texture>) {
         self.cover.set(art);
+        self.art_fallback.set_visible(art.is_none());
     }
 
     /// Normal: the player alone. Lyrics: player on the left, lyrics on the

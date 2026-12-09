@@ -78,25 +78,18 @@ pub fn spawn(updates: async_channel::Sender<State>) -> async_channel::Sender<Com
                 // The menu the card has open, re-listed after every change.
                 let mut menu: Option<Menu> = None;
                 let mut needs_password: Option<String> = None;
-                while let Ok(cmd) = rx.recv().await {
+                let mut pending = None;
+                loop {
+                    let cmd = match pending.take() {
+                        Some(cmd) => cmd,
+                        None => match rx.recv().await {
+                            Ok(cmd) => cmd,
+                            Err(_) => return,
+                        },
+                    };
                     // A burst of slider moves: only the latest matters.
-                    let mut cmd = cmd;
-                    while let Ok(next) = rx.try_recv() {
-                        let both_volume = matches!(
-                            (&cmd, &next),
-                            (Command::SetVolume(_), Command::SetVolume(_))
-                        );
-                        let both_light = matches!(
-                            (&cmd, &next),
-                            (Command::SetBrightness(_), Command::SetBrightness(_))
-                        );
-                        if both_volume || both_light {
-                            cmd = next;
-                        } else {
-                            apply(cmd, system.as_ref(), session.as_ref()).await;
-                            cmd = next;
-                        }
-                    }
+                    let (cmd, next) = coalesce(cmd, &rx);
+                    pending = next;
                     match cmd {
                         Command::OpenMenu(m) => {
                             menu = Some(m);
@@ -133,6 +126,24 @@ pub fn spawn(updates: async_channel::Sender<State>) -> async_channel::Sender<Com
         tracing::warn!("cannot start controls thread: {e}");
     }
     tx
+}
+
+/// Only adjacent updates to the same slider may replace each other. Keep
+/// the first different command for the normal dispatcher: `apply` alone
+/// cannot handle menu state or password submissions.
+fn coalesce(mut cmd: Command, rx: &async_channel::Receiver<Command>) -> (Command, Option<Command>) {
+    while let Ok(next) = rx.try_recv() {
+        if matches!(
+            (&cmd, &next),
+            (Command::SetVolume(_), Command::SetVolume(_))
+                | (Command::SetBrightness(_), Command::SetBrightness(_))
+        ) {
+            cmd = next;
+        } else {
+            return (cmd, Some(next));
+        }
+    }
+    (cmd, None)
 }
 
 const NM: (&str, &str, &str) = (
@@ -733,6 +744,25 @@ fn parse_sinks(text: &str) -> Vec<MenuItem> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn slider_bursts_preserve_menu_and_password_commands_in_order() {
+        let (tx, rx) = async_channel::unbounded();
+        tx.try_send(Command::SetVolume(0.6)).unwrap();
+        tx.try_send(Command::OpenMenu(Menu::Wifi)).unwrap();
+        tx.try_send(Command::JoinWifi("Office".into(), "secret".into()))
+            .unwrap();
+        tx.try_send(Command::CloseMenu).unwrap();
+        let (cmd, pending) = coalesce(Command::SetVolume(0.2), &rx);
+        assert!(matches!(cmd, Command::SetVolume(v) if v == 0.6));
+        let (cmd, pending) = coalesce(pending.unwrap(), &rx);
+        assert!(matches!(cmd, Command::OpenMenu(Menu::Wifi)));
+        let (cmd, pending) = coalesce(pending.unwrap(), &rx);
+        assert!(matches!(cmd, Command::JoinWifi(ssid, _) if ssid == "Office"));
+        let (cmd, pending) = coalesce(pending.unwrap(), &rx);
+        assert!(matches!(cmd, Command::CloseMenu));
+        assert!(pending.is_none());
+    }
 
     #[test]
     fn volume_lines() {

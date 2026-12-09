@@ -302,9 +302,37 @@ pub struct Idle {
 
 impl Idle {
     pub fn new(format: &str) -> Self {
-        let time = Label::builder().css_classes(["big-clock"]).build();
+        let time = Label::builder()
+            .css_classes(["big-clock"])
+            .ellipsize(gtk::pango::EllipsizeMode::End)
+            .max_width_chars(1)
+            .build();
+        super::full_text_on_hover(&time);
         live_clock(&time, format);
-        let date = Label::builder().css_classes(["caps"]).build();
+        let weekday = Label::builder()
+            .css_classes(["clock-weekday"])
+            .xalign(0.0)
+            .build();
+        let date = Label::builder()
+            .css_classes(["clock-date"])
+            .xalign(0.0)
+            .build();
+        let dates = gtk::Box::builder()
+            .orientation(Orientation::Vertical)
+            .spacing(4)
+            .valign(Align::Center)
+            .build();
+        dates.append(&weekday);
+        dates.append(&date);
+        let body = gtk::Box::builder()
+            .spacing(24)
+            .valign(Align::Center)
+            .vexpand(true)
+            .build();
+        time.set_hexpand(true);
+        time.set_xalign(0.0);
+        body.append(&time);
+        body.append(&dates);
 
         let root = gtk::Box::builder()
             .orientation(Orientation::Vertical)
@@ -315,12 +343,14 @@ impl Idle {
             .build();
         // Empty slot for the island's shared row (tabs, settings).
         root.append(&gtk::Box::builder().css_classes(["card-top"]).build());
-        root.append(&time);
-        root.append(&date);
+        root.append(&body);
 
         every_minute(move |now: &glib::DateTime| {
-            if let Ok(s) = now.format("%A  %d %B") {
-                date.set_label(&s.to_uppercase());
+            if let Ok(s) = now.format("%A") {
+                weekday.set_label(&s);
+            }
+            if let Ok(s) = now.format("%e %B") {
+                date.set_label(s.trim());
             }
         });
         Self { root }

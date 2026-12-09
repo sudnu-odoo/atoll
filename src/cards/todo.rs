@@ -1,6 +1,5 @@
-//! To-do card, in Nusa's to-do layout (the user's choice): progress and two
-//! actions on the left; on the right either the task list or, while adding
-//! or editing, a form (name, start – end time, Cancel / Save).
+//! Tasks use a full-width list below a compact summary and its actions.
+//! Adding or editing replaces the list with a form in the same workspace.
 //!
 //! Clicking a task ticks it off; in edit mode (✎ Edit Task) clicking a task
 //! opens it in the form instead. While the form is open the card reports
@@ -17,7 +16,7 @@ use super::widgets::draw_ring;
 use crate::todo::{Command, Draft, Task, View};
 
 /// Height of the right panel (list or form).
-const PANEL_H: i32 = 132;
+const PANEL_H: i32 = 156;
 
 /// How typing ended: whether focus should go back to the previous window.
 /// Not when the user clicked elsewhere; focus is already where they want.
@@ -74,37 +73,42 @@ impl TodoCard {
         // and shows the time; this row keeps only the card's own actions.
         let top = gtk::CenterBox::builder().css_classes(["card-top"]).build();
 
-        // Left: big progress, label, then the two actions.
-        // Count and caption centered over the two action buttons.
+        // Keep the summary and actions in one header above the task list.
         let count = Label::builder()
-            .css_classes(["todo-count"])
-            .halign(Align::Center)
+            .css_classes(["todo-summary"])
+            .halign(Align::Start)
             .build();
         let caption = Label::builder()
-            .label("DONE TODAY")
-            .css_classes(["caps", "lavender", "todo-caption"])
-            .halign(Align::Center)
+            .label("Today")
+            .css_classes(["todo-heading"])
+            .halign(Align::Start)
             .build();
         let add = control_button(&["todo-action", "add"], None);
-        add.set_child(Some(&icon_label("atoll-add-symbolic", "Add Task")));
+        add.set_child(Some(&icon_label("atoll-add-symbolic", "Add task")));
         let edit_toggle = control_button(&["todo-action"], None);
-        edit_toggle.set_child(Some(&icon_label("atoll-edit-symbolic", "Edit Task")));
+        edit_toggle.set_child(Some(&icon_label("atoll-edit-symbolic", "Edit tasks")));
         let actions = gtk::Box::builder()
-            .spacing(14)
+            .spacing(8)
             .css_classes(["todo-actions"])
             .build();
         actions.append(&add);
         actions.append(&edit_toggle);
+        let summary = gtk::Box::builder().spacing(8).build();
+        summary.append(&ring);
+        summary.append(&count);
         let left = gtk::Box::builder()
             .orientation(Orientation::Vertical)
             .valign(Align::Center)
-            .hexpand(false)
+            .hexpand(true)
+            .spacing(4)
             .build();
-        left.append(&count);
         left.append(&caption);
-        left.append(&actions);
+        left.append(&summary);
+        let header = gtk::Box::builder().spacing(16).build();
+        header.append(&left);
+        header.append(&actions);
 
-        // Right: the list, or the form.
+        // One full-width workspace: the list, or its editing form.
         let list = gtk::Box::builder()
             .orientation(Orientation::Vertical)
             .spacing(6)
@@ -132,15 +136,16 @@ impl TodoCard {
         panel.add_named(&form.root, Some("form"));
 
         let body = gtk::Box::builder()
-            .spacing(26)
+            .orientation(Orientation::Vertical)
+            .spacing(16)
             .css_classes(["todo-body"])
             .build();
-        body.append(&left);
+        body.append(&header);
         body.append(&panel);
 
         let root = gtk::Box::builder()
             .orientation(Orientation::Vertical)
-            .css_classes(["water-card"])
+            .css_classes(["water-card", "tasks-card"])
             .width_request(crate::island::EXPANDED_TODO.0 as i32)
             .height_request(crate::island::EXPANDED_TODO.1 as i32)
             .valign(Align::Start)
@@ -216,13 +221,14 @@ impl TodoCard {
                     c.save();
                 }
             });
-            let weak = Rc::downgrade(self);
-            on_escape(e, move || {
-                if let Some(c) = weak.upgrade() {
-                    c.close_form(true);
-                }
-            });
         }
+        // Escape also works after tabbing from a field to a form button.
+        let weak = Rc::downgrade(self);
+        on_escape(&f.root, move || {
+            if let Some(c) = weak.upgrade() {
+                c.close_form(true);
+            }
+        });
         // Clicking another window ends typing; focus stays where they clicked.
         let weak = Rc::downgrade(self);
         on_focus_lost(&f.root, move || {
@@ -236,7 +242,11 @@ impl TodoCard {
 
     pub fn update(self: &Rc<Self>, v: &View) {
         let total = v.tasks.len();
-        self.count.set_label(&format!("{}/{}", v.done_today, total));
+        self.count.set_label(&if total == 0 {
+            "No tasks planned".to_owned()
+        } else {
+            format!("{} of {} completed", v.done_today, total)
+        });
         self.done_fraction.set(if total == 0 {
             0.0
         } else {
@@ -266,7 +276,7 @@ impl TodoCard {
             } else {
                 "atoll-edit-symbolic"
             },
-            if on { "Done" } else { "Edit Task" },
+            if on { "Done" } else { "Edit tasks" },
         )));
         if on {
             self.edit_toggle.add_css_class("on");
@@ -352,14 +362,14 @@ impl TodoCard {
             .hexpand(true)
             .valign(Align::Center)
             .build();
-        lines.append(
-            &Label::builder()
-                .label(&task.text)
-                .xalign(0.0)
-                .ellipsize(gtk::pango::EllipsizeMode::End)
-                .css_classes(["todo-text"])
-                .build(),
-        );
+        let title = Label::builder()
+            .label(&task.text)
+            .xalign(0.0)
+            .ellipsize(gtk::pango::EllipsizeMode::End)
+            .css_classes(["todo-text"])
+            .build();
+        super::full_text_on_hover(&title);
+        lines.append(&title);
         if let Some(start) = &task.time {
             let range = match &task.end_time {
                 Some(end) => format!("{start}-{end}"),
@@ -466,6 +476,8 @@ fn build_form() -> Form {
     let delete = text_button("Delete", &["danger"]);
     delete.set_visible(false);
     let save = control_button(&["pill", "todo-save"], None);
+    // The form already owns keyboard focus; Save belongs in its Tab order.
+    save.set_can_focus(true);
     save.set_label("Save");
     save.set_hexpand(true);
     save.set_halign(Align::Fill);
@@ -533,7 +545,7 @@ fn time_text((hh, mm): &(gtk::Entry, gtk::Entry)) -> String {
     }
 }
 
-fn on_escape(entry: &gtk::Entry, f: impl Fn() + 'static) {
+fn on_escape(widget: &impl IsA<gtk::Widget>, f: impl Fn() + 'static) {
     let keys = gtk::EventControllerKey::new();
     keys.connect_key_pressed(move |_, key, _, _| {
         if key == gdk::Key::Escape {
@@ -542,7 +554,7 @@ fn on_escape(entry: &gtk::Entry, f: impl Fn() + 'static) {
         }
         glib::Propagation::Proceed
     });
-    entry.add_controller(keys);
+    widget.add_controller(keys);
 }
 
 /// Focus left `widget` and everything inside it.

@@ -232,13 +232,7 @@ fn freedesktop(msg: &zbus::Message) -> Option<Notification> {
         .iter()
         .find_map(|k| hints.get(*k)?.try_clone().ok())
         .and_then(|v| Raw::try_from(v).ok())
-        .map(|(width, height, stride, alpha, _, _, bytes)| Icon::Pixels {
-            width,
-            height,
-            stride,
-            alpha,
-            bytes,
-        });
+        .and_then(raw_pixels);
     let path = ["image-path", "image_path"]
         .iter()
         .find_map(|k| hints.get(*k)?.try_clone().ok())
@@ -255,6 +249,36 @@ fn freedesktop(msg: &zbus::Message) -> Option<Notification> {
         at: now(),
         icon,
         click: Click::OpenApp,
+    })
+}
+
+/// Validate the notification's image before it reaches GDK. Applications
+/// can send malformed dimensions or a truncated buffer over D-Bus; those
+/// must fall back to an app icon rather than failing in MemoryTexture.
+fn raw_pixels(
+    (width, height, stride, alpha, bits, channels, bytes): (i32, i32, i32, bool, i32, i32, Vec<u8>),
+) -> Option<Icon> {
+    let expected_channels = if alpha { 4 } else { 3 };
+    if width <= 0 || height <= 0 || bits != 8 || channels != expected_channels {
+        return None;
+    }
+    let row = usize::try_from(width)
+        .ok()?
+        .checked_mul(channels as usize)?;
+    let rowstride = usize::try_from(stride).ok()?;
+    let required = usize::try_from(height - 1)
+        .ok()?
+        .checked_mul(rowstride)?
+        .checked_add(row)?;
+    if rowstride < row || bytes.len() < required {
+        return None;
+    }
+    Some(Icon::Pixels {
+        width,
+        height,
+        stride,
+        alpha,
+        bytes,
     })
 }
 
@@ -330,6 +354,21 @@ fn strip_markup(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn malformed_notification_images_fall_back() {
+        assert!(raw_pixels((2, 2, 8, true, 8, 4, vec![0; 16])).is_some());
+        for raw in [
+            (0, 2, 8, true, 8, 4, vec![0; 16]),
+            (2, -1, 8, true, 8, 4, vec![0; 16]),
+            (2, 2, 4, true, 8, 4, vec![0; 16]),
+            (2, 2, 8, true, 8, 4, vec![0; 15]),
+            (2, 2, 8, true, 16, 4, vec![0; 16]),
+            (2, 2, 8, true, 8, 3, vec![0; 16]),
+        ] {
+            assert!(raw_pixels(raw).is_none());
+        }
+    }
 
     #[test]
     fn markup_is_stripped() {
