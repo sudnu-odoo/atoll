@@ -43,3 +43,13 @@ https://github.com/google/material-design-icons
 - atoll-volume-off-symbolic.svg: `volume_off (filled)`
 - atoll-brightness-symbolic.svg: `light_mode (filled)`
 - atoll-controls-symbolic.svg: `tune`
+- atoll-cloud-symbolic.svg: `partly_cloudy_day`
+- atoll-clipboard-symbolic.svg: `content_paste`
+- atoll-stats-symbolic.svg: `monitoring`
+- atoll-sunny-symbolic.svg: `sunny (filled)`
+- atoll-night-symbolic.svg: `clear_night (filled)`
+- atoll-cloudy-symbolic.svg: `cloud (filled)`
+- atoll-rain-symbolic.svg: `rainy (filled)`
+- atoll-storm-symbolic.svg: `thunderstorm (filled)`
+- atoll-snow-symbolic.svg: `weather_snowy (filled)`
+- atoll-fog-symbolic.svg: `foggy`

@@ -44,5 +44,15 @@
     <file preprocess="xml-stripblanks" alias="atoll-volume-off-symbolic.svg">icons/scalable/actions/atoll-volume-off-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="atoll-brightness-symbolic.svg">icons/scalable/actions/atoll-brightness-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="atoll-controls-symbolic.svg">icons/scalable/actions/atoll-controls-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="atoll-cloud-symbolic.svg">icons/scalable/actions/atoll-cloud-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="atoll-clipboard-symbolic.svg">icons/scalable/actions/atoll-clipboard-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="atoll-stats-symbolic.svg">icons/scalable/actions/atoll-stats-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="atoll-sunny-symbolic.svg">icons/scalable/actions/atoll-sunny-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="atoll-night-symbolic.svg">icons/scalable/actions/atoll-night-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="atoll-cloudy-symbolic.svg">icons/scalable/actions/atoll-cloudy-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="atoll-rain-symbolic.svg">icons/scalable/actions/atoll-rain-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="atoll-storm-symbolic.svg">icons/scalable/actions/atoll-storm-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="atoll-snow-symbolic.svg">icons/scalable/actions/atoll-snow-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="atoll-fog-symbolic.svg">icons/scalable/actions/atoll-fog-symbolic.svg</file>
   </gresource>
 </gresources>

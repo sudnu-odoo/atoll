@@ -5,4 +5,6 @@ pub mod controls;
 pub mod lyrics;
 pub mod mpris;
 pub mod notifications;
+pub mod stats;
 pub mod upower;
+pub mod weather;

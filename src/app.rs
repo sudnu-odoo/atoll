@@ -42,6 +42,9 @@ struct Hub {
     /// Replayed to islands created later (a monitor plugged in mid-song).
     last_track: RefCell<Option<mpris::Update>>,
     last_art: RefCell<Option<mpris::Update>>,
+    /// Replayed to islands created later, like the track.
+    last_weather: RefCell<Option<crate::services::weather::Update>>,
+    weather: async_channel::Sender<crate::services::weather::Command>,
     settle: RefCell<Option<glib::SourceId>>,
     /// Claude prompts waiting their turn, and the one on screen (with its
     /// timeout).
@@ -119,6 +122,8 @@ pub fn build(app: &Application) {
     // their output is shown is decided per event, so toggling a feature in
     // settings takes effect immediately.
     upower::spawn(power_tx);
+    let (weather_tx, weather_rx) = async_channel::unbounded();
+    let weather_commands = crate::services::weather::spawn(weather_tx.clone());
     bluez::spawn(bt_tx);
 
     let hub = Rc::new(Hub {
@@ -159,6 +164,8 @@ pub fn build(app: &Application) {
         config: RefCell::new(config.clone()),
         last_track: RefCell::default(),
         last_art: RefCell::default(),
+        last_weather: RefCell::new(None),
+        weather: weather_commands,
         settle: RefCell::default(),
         claude_queue: RefCell::default(),
         claude_current: RefCell::default(),
@@ -315,6 +322,19 @@ pub fn build(app: &Application) {
         }
     });
     forward(shelf_rx, move |cmd| sh.handle(cmd));
+    let h = Rc::downgrade(&hub);
+    forward(weather_rx, move |update| {
+        if let Some(hub) = h.upgrade() {
+            hub.each(|i| i.on_weather(&update));
+            hub.last_weather.replace(Some(update));
+        }
+    });
+    if crate::preview::active() {
+        // Screenshots show a fixed forecast and never touch the network.
+        let _ = weather_tx.try_send(crate::services::weather::sample());
+    } else {
+        hub.ask_weather();
+    }
 
     // Once a minute keeps "next in N min" current and rolls the day over
     // (water log, and yesterday's done tasks leaving the list).
@@ -661,6 +681,9 @@ impl Hub {
             tracing::info!("atoll {}", if new.paused { "off" } else { "on" });
             self.rebuild_islands();
         }
+        if old.weather != new.weather || old.features.weather != new.features.weather {
+            self.ask_weather();
+        }
         if format!("{:?}", old.features) != format!("{:?}", new.features) {
             self.deps.borrow_mut().features = new.features.clone();
             self.rebuild_islands();
@@ -677,6 +700,24 @@ impl Hub {
         if let Some(display) = gdk::Display::default() {
             self.reconcile(&display.monitors());
         }
+    }
+
+    /// Points the weather service at the configured city, or stops it.
+    fn ask_weather(&self) {
+        let config = self.config.borrow();
+        let city = config
+            .features
+            .weather
+            .then(|| config.weather.place())
+            .flatten();
+        if city.is_none() && config.features.weather {
+            let update = crate::services::weather::Update::Unavailable(
+                "Set your city in Settings → Weather".into(),
+            );
+            self.each(|i| i.on_weather(&update));
+            self.last_weather.replace(Some(update));
+        }
+        let _ = self.weather.try_send(city);
     }
 
     fn each(&self, f: impl Fn(&Rc<Island>)) {
@@ -777,6 +818,9 @@ impl Hub {
             island.on_shelf(&s.items());
         }
         island.on_notifications(&self.notifications.borrow());
+        if let Some(w) = self.last_weather.borrow().as_ref() {
+            island.on_weather(w);
+        }
         island.set_dnd(self.config.borrow().do_not_disturb);
 
         // Catch up on what's already playing.

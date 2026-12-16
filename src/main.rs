@@ -3,6 +3,7 @@ mod autostart;
 mod banners;
 mod bridge;
 mod cards;
+mod clipboard;
 mod config;
 mod hook;
 mod island;

@@ -505,6 +505,33 @@ fn features_section(state: &Rc<RefCell<Config>>, on_change: &OnChange) -> gtk::B
             switch_with(
                 state,
                 on_change,
+                "Weather",
+                "Now and the next hours, from Open-Meteo (sends only the city)",
+                |c| c.features.weather,
+                |c, v| c.features.weather = v,
+            ),
+            &[weather_city(state, on_change)],
+        ),
+        switch(
+            state,
+            on_change,
+            "Clipboard",
+            "Recent copies, kept in memory only; password managers' copies are skipped",
+            |c| c.features.clipboard,
+            |c, v| c.features.clipboard = v,
+        ),
+        switch(
+            state,
+            on_change,
+            "System stats",
+            "CPU, memory, disk and temperature, measured only while the card is open",
+            |c| c.features.stats,
+            |c, v| c.features.stats = v,
+        ),
+        feature(
+            switch_with(
+                state,
+                on_change,
                 "Calendar",
                 "Next meetings from Google Calendar (via Settings → Online Accounts)",
                 |c| c.features.calendar,
@@ -607,6 +634,9 @@ fn card_label(name: &str) -> &'static str {
         "water" => "Water",
         "todo" => "To-do",
         "shelf" => "Shelf",
+        "weather" => "Weather",
+        "clipboard" => "Clipboard",
+        "stats" => "System stats",
         _ => "Card",
     }
 }
@@ -620,6 +650,9 @@ fn card_enabled(f: &crate::config::Features, name: &str) -> bool {
         "water" => f.water,
         "todo" => f.todo,
         "shelf" => f.shelf,
+        "weather" => f.weather,
+        "clipboard" => f.clipboard,
+        "stats" => f.stats,
         _ => false,
     }
 }
@@ -1012,6 +1045,32 @@ fn water_options(state: &Rc<RefCell<Config>>, on_change: &OnChange) -> Vec<gtk::
         row("Remind every", "Minutes after the last drink", &every),
         row("Active hours", "No reminders outside these hours", &hours),
     ]
+}
+
+/// The weather's city. Empty uses the time zone's city, shown as the hint.
+fn weather_city(state: &Rc<RefCell<Config>>, on_change: &OnChange) -> gtk::Widget {
+    let guess = crate::services::weather::city_from_timezone().unwrap_or_default();
+    let entry = gtk::Entry::builder()
+        .text(&state.borrow().weather.city)
+        .placeholder_text(if guess.is_empty() { "City" } else { &guess })
+        .width_chars(18)
+        .build();
+    // Applied once typing pauses, so each keystroke isn't a lookup.
+    let pending: Rc<RefCell<Option<glib::SourceId>>> = Rc::default();
+    let (st, oc) = (state.clone(), on_change.clone());
+    entry.connect_changed(move |e| {
+        if let Some(id) = pending.take() {
+            id.remove();
+        }
+        let city = e.text().trim().to_owned();
+        let (st, oc, p) = (st.clone(), oc.clone(), pending.clone());
+        let id = glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || {
+            p.take();
+            changer(&st, &oc, move |c| c.weather.city = city.clone())();
+        });
+        pending.replace(Some(id));
+    });
+    row("City", "Leave empty to use your time zone's city", &entry)
 }
 
 #[cfg(test)]

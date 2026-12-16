@@ -12,6 +12,7 @@ use gtk::{cairo, gdk, glib, Align, DrawingArea, Stack, StackTransitionType};
 
 use crate::cards::calendar::CalendarCard;
 use crate::cards::claude::ClaudeCard;
+use crate::cards::clipboard::ClipboardCard;
 use crate::cards::clock::{Collapsed, Idle};
 use crate::cards::control_button;
 use crate::cards::controls::ControlsCard;
@@ -19,8 +20,10 @@ use crate::cards::music::{Lyrics, MusicCard};
 use crate::cards::notifications::NotificationsCard;
 use crate::cards::peek::{Kind, Peek, PeekCard};
 use crate::cards::shelf::ShelfCard;
+use crate::cards::stats::StatsCard;
 use crate::cards::todo::{TodoCard, Typing};
 use crate::cards::water::WaterCard;
+use crate::cards::weather::WeatherCard;
 use crate::config::Features;
 use crate::services::mpris::{Command, Update};
 use crate::services::{claude, lyrics};
@@ -65,6 +68,9 @@ fn tab(page: &str) -> (&'static str, &'static str) {
         "water" => ("atoll-drop-symbolic", "Water"),
         "todo" => ("atoll-tasks-symbolic", "Tasks"),
         "shelf" => ("atoll-tray-symbolic", "Shelf"),
+        "weather" => ("atoll-cloud-symbolic", "Weather"),
+        "clipboard" => ("atoll-clipboard-symbolic", "Clipboard"),
+        "stats" => ("atoll-stats-symbolic", "Stats"),
         _ => ("atoll-circle-symbolic", ""),
     }
 }
@@ -80,7 +86,10 @@ pub const EXPANDED_TODO: (f64, f64) = (568.0, 344.0);
 pub const EXPANDED_CALENDAR: (f64, f64) = (680.0, 302.0);
 pub const EXPANDED_SHELF: (f64, f64) = (568.0, 256.0);
 pub const EXPANDED_CONTROLS: (f64, f64) = (568.0, 256.0);
-pub const EXPANDED_NOTIFICATIONS: (f64, f64) = (568.0, 310.0);
+pub const EXPANDED_WEATHER: (f64, f64) = (568.0, 256.0);
+pub const EXPANDED_CLIPBOARD: (f64, f64) = (568.0, 310.0);
+pub const EXPANDED_STATS: (f64, f64) = (568.0, 232.0);
+pub const EXPANDED_NOTIFICATIONS: (f64, f64) = (568.0, 334.0);
 /// No notifications: as short as the other cards.
 pub const EXPANDED_NOTIFICATIONS_EMPTY: (f64, f64) = (568.0, 256.0);
 /// Claude prompts: fixed width, height grows with the content up to
@@ -185,6 +194,10 @@ pub struct Island {
     shelf: Rc<ShelfCard>,
     controls: Rc<ControlsCard>,
     notifications: Rc<NotificationsCard>,
+    weather: WeatherCard,
+    clipboard: Rc<ClipboardCard>,
+    /// Kept alive here: its timer only holds a weak reference.
+    _stats: Rc<StatsCard>,
     shelf_commands: async_channel::Sender<crate::shelf::Command>,
     /// A file is being dragged over the notch or out of the shelf: stay open.
     dragging: Cell<bool>,
@@ -375,6 +388,12 @@ impl Island {
             let _ = calendar_months.try_send((y, m));
         });
         stack.add_named(&calendar.root, Some("calendar"));
+        let weather = WeatherCard::new();
+        stack.add_named(&weather.root, Some("weather"));
+        let clipboard = ClipboardCard::new(features.clipboard);
+        stack.add_named(&clipboard.root, Some("clipboard"));
+        let stats = StatsCard::new();
+        stack.add_named(&stats.root, Some("stats"));
         let peek = PeekCard::new();
         stack.add_named(&peek.root, Some("peek"));
         stack.add_named(&gtk::Box::new(gtk::Orientation::Vertical, 0), Some("none"));
@@ -409,6 +428,8 @@ impl Island {
         indicator.set_draw_func(move |_, cr, _, _| {
             let Some((x, y, w, h)) = p.get() else { return };
             let r = 8.0;
+            // Raised, not tinted: the icon carries the accent, the pill
+            // just lifts the tab, as panels lift groups inside cards.
             cr.new_sub_path();
             for (cx, cy, start) in [
                 (x + w - r, y + r, -FRAC_PI_2),
@@ -419,8 +440,8 @@ impl Island {
                 cr.arc(cx, cy, r, start, start + FRAC_PI_2);
             }
             cr.close_path();
-            let (pr, pg, pb) = crate::palette::pink();
-            cr.set_source_rgba(pr, pg, pb, 0.2);
+            let (pr, pg, pb) = crate::palette::bg_raised();
+            cr.set_source_rgba(pr, pg, pb, 0.9);
             let _ = cr.fill();
         });
         root.add_overlay(&indicator);
@@ -465,6 +486,9 @@ impl Island {
             shelf,
             controls,
             notifications,
+            weather,
+            clipboard,
+            _stats: stats,
             shelf_commands,
             dragging: Cell::new(false),
             claude,
@@ -635,6 +659,10 @@ impl Island {
                     self.toggle_lyrics();
                 }
                 "music"
+            }
+            "clipboard" if crate::preview::active() => {
+                self.clipboard.fill_for_debugging();
+                "clipboard"
             }
             "controls-wifi" => {
                 let c = self.controls.clone();
@@ -811,6 +839,10 @@ impl Island {
 
     pub fn on_controls(&self, state: &crate::services::controls::State) {
         self.controls.update(state);
+    }
+
+    pub fn on_weather(&self, update: &crate::services::weather::Update) {
+        self.weather.update(update);
     }
 
     pub fn on_shelf(&self, items: &[std::path::PathBuf]) {
@@ -1092,6 +1124,9 @@ impl Island {
                 "water" if f.water => ("water", EXPANDED_WATER),
                 "todo" if f.todo => ("todo", EXPANDED_TODO),
                 "shelf" if f.shelf => ("shelf", EXPANDED_SHELF),
+                "weather" if f.weather => ("weather", EXPANDED_WEATHER),
+                "clipboard" if f.clipboard => ("clipboard", EXPANDED_CLIPBOARD),
+                "stats" if f.stats => ("stats", EXPANDED_STATS),
                 _ => continue,
             };
             pages.push(page);
@@ -1196,15 +1231,7 @@ impl Island {
             let mut built = Vec::new();
             for (i, name) in names.iter().enumerate() {
                 let (icon, label) = tab(name);
-                let button = control_button(&["tab"], None);
-                let content = gtk::Box::new(gtk::Orientation::Vertical, 4);
-                content.append(&gtk::Image::from_icon_name(icon));
-                let name_label = gtk::Label::builder()
-                    .label(label)
-                    .css_classes(["tab-label"])
-                    .build();
-                content.append(&name_label);
-                button.set_child(Some(&content));
+                let button = control_button(&["tab"], Some(icon));
                 button.set_tooltip_text(Some(label));
                 let me = self.me.borrow().clone();
                 button.connect_clicked(move |_| {
@@ -1225,7 +1252,6 @@ impl Island {
             } else {
                 button.remove_css_class("current");
             }
-            button.set_has_tooltip(false);
         }
         self.glide_pill();
     }

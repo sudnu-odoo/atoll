@@ -32,6 +32,27 @@ pub struct Config {
     pub water: Water,
     pub commands: Commands,
     pub calendar: Calendar,
+    pub weather: Weather,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Weather {
+    /// Where to show the weather for. Empty: the city of the system's
+    /// time zone.
+    pub city: String,
+}
+
+impl Weather {
+    /// The city to look up, or `None` when there's no way to tell.
+    pub fn place(&self) -> Option<String> {
+        let city = self.city.trim();
+        if city.is_empty() {
+            crate::services::weather::city_from_timezone()
+        } else {
+            Some(city.to_owned())
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -86,6 +107,12 @@ pub struct Features {
     pub controls: bool,
     /// Show notifications in the notch, and hide GNOME's own banners.
     pub notifications: bool,
+    /// Current weather and the next hours (Open-Meteo; sends the city).
+    pub weather: bool,
+    /// Recent copies, kept in memory only.
+    pub clipboard: bool,
+    /// CPU, memory, disk and temperature.
+    pub stats: bool,
     /// Order of the expanded cards. "music" is the clock card when nothing
     /// plays. Unknown names are dropped and missing ones appended.
     pub order: Vec<String>,
@@ -100,6 +127,9 @@ pub const CARDS: &[&str] = &[
     "water",
     "todo",
     "shelf",
+    "weather",
+    "clipboard",
+    "stats",
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -149,6 +179,9 @@ impl Default for Features {
             shelf: true,
             controls: true,
             notifications: true,
+            weather: true,
+            clipboard: true,
+            stats: true,
             order: CARDS.iter().map(|c| (*c).to_owned()).collect(),
         }
     }

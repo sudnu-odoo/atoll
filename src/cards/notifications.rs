@@ -12,7 +12,8 @@ use super::control_button;
 use crate::services::notifications::Notification;
 
 /// Taller than the other cards' bodies: chat messages need room to read.
-const LIST_H: i32 = 160;
+/// Two full notifications (title, app line, two body lines) without a cut.
+const LIST_H: i32 = 184;
 /// Empty, the card is as short as the others (see `island::pages`).
 const EMPTY_H: i32 = 106;
 
@@ -94,8 +95,15 @@ impl NotificationsCard {
         } else {
             (LIST_H, crate::island::EXPANDED_NOTIFICATIONS.1)
         };
-        self.scroller.set_min_content_height(h);
-        self.scroller.set_max_content_height(h);
+        // GTK rejects a minimum above the current maximum (and keeps the old
+        // height), so the order depends on whether the list grows or shrinks.
+        if h > self.scroller.max_content_height() {
+            self.scroller.set_max_content_height(h);
+            self.scroller.set_min_content_height(h);
+        } else {
+            self.scroller.set_min_content_height(h);
+            self.scroller.set_max_content_height(h);
+        }
         self.root.set_height_request(card_h as i32);
         if items.is_empty() {
             self.list.append(&self.empty);

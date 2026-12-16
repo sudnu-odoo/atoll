@@ -31,6 +31,35 @@ window.island {
   color: @text;
 }
 
+/* Scales (Refactoring UI): type 11 caps / 12 / 14 / 16 / 20 / 28, then
+   display numbers; spacing 4 / 8 / 12 / 16 / 24 / 32. Stay on them. */
+
+/* A raised group inside a card: related controls sit on one surface, so
+   depth (not just color) shows what belongs together. */
+.panel {
+  padding: 12px;
+  border-radius: 12px;
+  background-color: alpha(@bg_raised, 0.45);
+}
+/* The one heading style inside a card. */
+.card-heading {
+  font-size: 16px;
+  font-weight: 500;
+  color: @text;
+}
+/* Cards that don't carry their own .card-top slot: the same inset. */
+.card {
+  min-width: 504px;
+  padding: 80px 32px 24px;
+}
+button.control.text-action {
+  min-height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  font-size: 14px;
+  color: @lavender;
+}
+
 /* Small caps-style labels, like the desktop's widgets. */
 .caps {
   font-size: 11px;
@@ -43,21 +72,21 @@ window.island {
 
 .icon {
   font-family: "Symbols Nerd Font";
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* Collapsed notch */
 .collapsed {
-  padding: 0 14px;
+  padding: 0 16px;
 }
 /* The song's turn in the collapsed notch. */
 .collapsed-song {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: @text;
 }
 .clock {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.5px;
   font-feature-settings: "tnum"; /* digits don't shift as minutes change */
@@ -82,15 +111,15 @@ window.island {
   letter-spacing: -1px;
 }
 .clock-weekday { font-size: 14px; color: @muted; }
-.clock-date { font-size: 18px; font-weight: 500; color: @text; }
+.clock-date { font-size: 20px; font-weight: 500; color: @text; }
 .todo-heading { font-size: 20px; font-weight: 500; color: @text; }
-.todo-summary { font-size: 13px; color: @muted; }
+.todo-summary { font-size: 14px; color: @muted; }
 .idle-card .caps { margin-top: 4px; }
 
 /* Expanded: music */
 /* Align card content to the same 32px inset as the navigation. */
 .player {
-  padding: 4px 32px 20px;
+  padding: 4px 32px 24px;
 }
 /* The shared top row's slot (tabs, clock), above player and lyrics. */
 .music-card > .card-top {
@@ -110,13 +139,13 @@ window.island {
 }
 /* A card's own actions (Clear): a slim row at the top of its content. */
 .card-actions {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .water-card .card-top {
   margin-bottom: 4px;
 }
 .date {
-  font-size: 13px;
+  font-size: 14px;
   color: @text;
 }
 .art {
@@ -124,15 +153,15 @@ window.island {
   background-color: @bg_raised;
 }
 .title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 500;
 }
 .subtitle {
-  font-size: 13px;
+  font-size: 14px;
   color: @lavender;
 }
 .bar {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .time {
   font-family: "JetBrainsMono Nerd Font Mono";
@@ -141,13 +170,13 @@ window.island {
   min-width: 40px;
 }
 .controls {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 /* Lyrics panel, right of the player in lyrics mode. */
 .lyrics {
-  padding: 0 52px 0 26px;
-  margin: 10px 0 16px;
+  padding: 0 48px 0 24px;
+  margin: 8px 0 16px;
   border-left: 1px solid alpha(@bg_raised, 0.9);
 }
 /* Strong contrast: the line being sung is big and bright, the others are
@@ -158,16 +187,16 @@ window.island {
   color: alpha(@lavender, 0.65);
 }
 .lyric-current {
-  font-size: 25px;
+  font-size: 28px;
   font-weight: 700;
   color: @text;
 }
 /* Room for an English line under each one. */
 .translated .lyric {
-  font-size: 13px;
+  font-size: 14px;
 }
 .translated .lyric-current {
-  font-size: 19px;
+  font-size: 20px;
 }
 
 /* Water card */
@@ -177,18 +206,18 @@ window.island {
   padding: 16px 32px 24px;
 }
 .water-card > box:last-child {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .water-icon {
   -gtk-icon-size: 13px;
   color: @lavender;
 }
 .water-goal {
-  font-size: 15px;
+  font-size: 16px;
   color: @muted;
 }
 .water-actions {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 /* Three button tiers, the same on every card:
    primary   solid pink, dark text (Allow, Save, Done, Send)
@@ -230,6 +259,12 @@ button.control.pager {
   background-color: transparent;
   color: @muted;
 }
+/* On the tab row: same height and top edge as the tabs. */
+button.control.pager.gear {
+  min-height: 32px;
+  min-width: 32px;
+  margin: 0;
+}
 button.control.pager.translate {
   -gtk-icon-size: 16px;
 }
@@ -237,20 +272,20 @@ button.control.pager.translate.on {
   background-color: alpha(@pink, 0.22);
   color: @pink;
 }
-/* Card tabs under the cards: quiet icons, the current card lit in pink. */
-/* Fixed destinations keep their names and hit areas when selected. */
+/* Card tabs: icons only (names are tooltips), so the row stays quiet and
+   the card below holds the eye. The raised pill behind the current tab is
+   drawn in island.rs so it can glide. */
 button.control.tab {
-  min-width: 48px;
-  min-height: 40px;
+  min-width: 36px;
+  min-height: 32px;
   margin: 0;
-  padding: 4px;
+  padding: 0;
   border-radius: 8px;
-  -gtk-icon-size: 16px;
+  -gtk-icon-size: 18px;
   background-color: transparent;
   color: @muted;
   transition: background-color 150ms ease-out, color 150ms ease-out;
 }
-.tab-label { font-size: 11px; font-weight: 500; letter-spacing: 0; }
 button.control.tab:hover {
   background-color: alpha(@bg_raised, 0.4);
   color: @text;
@@ -260,14 +295,13 @@ button.control.tab.current:hover {
   background-color: transparent;
   color: @pink;
 }
-button.control.tab label,
 button.control.tab image { color: inherit; }
 
 /* Peeks: short notifications (bluetooth, charger). */
 /* Centered in the whole notch: a peek has no buttons, so it doesn't need
    to stay clear of the bar's click area. */
 .peek {
-  padding: 0 28px 0 24px;
+  padding: 0 32px 0 24px;
 }
 .peek-icon {
   -gtk-icon-size: 16px;
@@ -336,7 +370,7 @@ button.control {
   min-width: 34px;
   min-height: 34px;
   padding: 0;
-  margin-top: 6px;
+  margin-top: 8px;
   border: none;
   border-radius: 999px;
   background: none;
@@ -379,7 +413,7 @@ window.settings label {
   color: @text;
 }
 .settings-page {
-  padding: 24px 24px 28px;
+  padding: 24px 24px 32px;
 }
 .settings-section {
   font-size: 11px;
@@ -430,7 +464,7 @@ window.settings button.preset {
 
 /* Claude prompts */
 .claude-card {
-  padding: 16px 40px 14px;
+  padding: 16px 40px 16px;
 }
 .claude-card > box:last-child {
   margin-top: 8px;
@@ -444,11 +478,11 @@ window.settings button.preset {
 }
 .claude-title {
   color: @text; /* not the desktop theme\'s button text */
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
 }
 .chip {
-  padding: 3px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
   background-color: alpha(@bg_raised, 0.8);
   color: @lavender;
@@ -464,7 +498,7 @@ window.settings button.preset {
 }
 .claude-command-text {
   font-family: "JetBrainsMono Nerd Font Mono";
-  font-size: 13px;
+  font-size: 14px;
   padding: 8px 12px;
 }
 /* Option list: rows with a label and its description. */
@@ -476,7 +510,7 @@ window.settings button.preset {
   border-bottom: 1px solid alpha(@bg_raised, 0.9);
 }
 button.option-row {
-  padding: 8px 14px;
+  padding: 8px 16px;
   border: none;
   border-radius: 0;
   background: none;
@@ -499,7 +533,7 @@ button.option-row:checked .option-label {
   color: @pink;
 }
 .option-description {
-  font-size: 13px;
+  font-size: 14px;
   color: @muted;
 }
 
@@ -513,11 +547,11 @@ button.option-row:checked .option-label {
 }
 .todo-title {
   color: @text; /* not the desktop theme\'s button text */
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
 }
 .todo-caption {
-  margin-top: 2px;
+  margin-top: 4px;
 }
 .todo-actions {
   margin-top: 0;
@@ -528,7 +562,7 @@ button.control.todo-action {
   padding: 0 8px;
   border-radius: 8px;
   -gtk-icon-size: 15px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: @lavender;
 }
@@ -547,7 +581,7 @@ button.control.todo-action.on {
 }
 /* Rows: check, title, time range underneath. */
 button.todo-row {
-  padding: 10px 12px;
+  padding: 8px 12px;
   border: none;
   border-radius: 8px;
   box-shadow: none;
@@ -591,7 +625,7 @@ button.todo-row.done .todo-check {
 .claude-options scrollbar {
   background: none;
   border: none;
-  margin-left: 6px;
+  margin-left: 8px;
 }
 .todo-scroller scrollbar slider,
 .claude-options scrollbar slider {
@@ -616,7 +650,7 @@ entry.todo-field:focus-within {
    pill-shaped to sit in the row of pill buttons. */
 entry.claude-entry {
   min-height: 34px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: 999px;
   border: 1px solid alpha(@bg_raised, 0.9);
   background-color: alpha(@bg_raised, 0.5);
@@ -635,18 +669,18 @@ entry.todo-digits > text > placeholder {
   color: @muted;
 }
 .todo-time-field {
-  padding: 0 10px;
+  padding: 0 8px;
 }
 .todo-clock {
   -gtk-icon-size: 15px;
   color: @muted;
-  margin-right: 6px;
+  margin-right: 8px;
 }
 entry.todo-digits {
   font-family: "JetBrainsMono Nerd Font Mono";
   min-width: 0;
   min-height: 30px;
-  padding: 0 2px;
+  padding: 0 4px;
   border: none;
   background: none;
   box-shadow: none;
@@ -654,7 +688,7 @@ entry.todo-digits {
 }
 .todo-sep {
   color: @muted;
-  margin: 0 2px;
+  margin: 0 4px;
 }
 /* Delete, Cancel and Save: one height, one shape, one line. */
 .todo-form-buttons > button,
@@ -702,20 +736,20 @@ window.settings entry {
 /* Calendar card */
 .meeting-title {
   color: @text; /* not the desktop theme\'s button text */
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 700;
 }
 .meeting-row {
-  padding: 6px 12px;
+  padding: 8px 12px;
   border-radius: 10px;
   background-color: alpha(@bg_raised, 0.5);
 }
 .cal-body {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 .cal-month {
   color: @text; /* not the desktop theme\'s button text */
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 /* Month ‹ ›: bare chevrons, so they don't read as the card arrows
@@ -757,7 +791,7 @@ button.cal-day.other-month {
 .cal-dot {
   min-width: 4px;
   min-height: 4px;
-  margin-top: 2px;
+  margin-top: 4px;
   border-radius: 2px;
 }
 button.cal-day.has-events .cal-dot {
@@ -779,7 +813,7 @@ button.cal-day.selected {
   min-height: 22px; /* the month header's height, so both rows align */
 }
 .cal-event {
-  padding: 6px 10px;
+  padding: 8px 8px;
   border-radius: 10px;
   background-color: alpha(@bg_raised, 0.5);
 }
@@ -788,7 +822,7 @@ button.cal-day.selected {
 }
 .cal-event-title {
   color: @text; /* not the desktop theme\'s button text */
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 button.control.round.join {
@@ -800,11 +834,11 @@ button.control.round.join {
 
 /* Shelf card */
 .shelf-body {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 button.control.shelf-clear {
   min-height: 26px;
-  padding: 0 10px;
+  padding: 0 8px;
   margin: 0;
   border-radius: 999px;
   font-size: 12px;
@@ -833,7 +867,7 @@ button.control.shelf-clear:hover {
 button.control.shelf-remove {
   min-width: 20px;
   min-height: 20px;
-  margin: 2px;
+  margin: 4px;
   -gtk-icon-size: 12px;
   background-color: alpha(@bg_raised, 0.95);
   color: @text;
@@ -856,7 +890,7 @@ overlay:hover > button.control.shelf-remove {
   color: @lavender;
 }
 .empty-state label {
-  font-size: 13px;
+  font-size: 14px;
   color: @muted;
 }
 
@@ -890,7 +924,7 @@ window.settings .settings-card > box > .settings-row:not(:last-child) {
 }
 button.control.qs-toggle {
   min-height: 34px;
-  padding: 0 4px 0 10px;
+  padding: 0 4px 0 8px;
   margin: 0;
   border-radius: 8px;
   background: none;
@@ -943,7 +977,7 @@ button.control.qs-slider-icon {
 }
 
 button.qs-item {
-  padding: 5px 10px;
+  padding: 4px 8px;
   border: none;
   border-radius: 10px;
   box-shadow: none;
@@ -984,7 +1018,7 @@ button.qs-item.busy .qs-subtitle {
 /* Chat messages are read, not glanced at: larger, near-white text with
    some line spacing (lavender on the dark card was tiring to read). */
 .notif-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   color: @text;
 }
@@ -1016,3 +1050,90 @@ scale:focus-visible slider {
 button.todo-row.done:hover {
   background-color: alpha(@bg_raised, 0.5);
 }
+
+/* System stats */
+.stat {
+  min-height: 104px;
+}
+.stat > label.caps { margin-bottom: 4px; }
+.stat-value {
+  font-family: "JetBrainsMono Nerd Font Mono";
+  font-size: 28px;
+  font-weight: 300;
+}
+.stat-detail {
+  font-size: 12px;
+  color: @lavender;
+}
+progressbar.meter > trough {
+  min-height: 4px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background-color: alpha(@text, 0.12);
+  border: none;
+}
+progressbar.meter > trough > progress {
+  min-height: 4px;
+  border-radius: 999px;
+  background-color: @lavender;
+  border: none;
+}
+progressbar.meter.hot > trough > progress {
+  background-color: @pink;
+}
+
+/* Weather */
+.weather-icon { color: @lavender; }
+.weather-temp {
+  font-family: "JetBrainsMono Nerd Font Mono";
+  font-size: 40px;
+  font-weight: 300;
+}
+.detail-value {
+  font-size: 16px;
+  font-weight: 500;
+}
+.hours { padding: 8px 4px; }
+.hour-time {
+  font-family: "JetBrainsMono Nerd Font Mono";
+  font-size: 12px;
+  color: @muted;
+}
+.hours image { color: @lavender; }
+.hour-temp {
+  font-family: "JetBrainsMono Nerd Font Mono";
+  font-size: 14px;
+}
+
+/* Clipboard */
+button.control.clip-row {
+  min-height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 8px;
+  background-color: alpha(@bg_raised, 0.45);
+}
+button.control.clip-row:hover {
+  background-color: @bg_raised;
+}
+button.control.clip-row.current {
+  background-color: alpha(@pink, 0.14);
+}
+.clip-text {
+  font-size: 14px;
+  color: @text;
+}
+.clip-hint {
+  font-size: 12px;
+  color: @muted;
+}
+button.control.clip-row.current .clip-hint { color: @pink; }
+button.control.clip-remove {
+  min-width: 28px;
+  min-height: 28px;
+  margin: 0;
+  -gtk-icon-size: 14px;
+  background: none;
+  color: @muted;
+}
+button.control.clip-remove:hover { color: @text; }

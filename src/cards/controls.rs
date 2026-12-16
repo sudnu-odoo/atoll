@@ -79,9 +79,10 @@ impl ControlsCard {
         let brightness = slider("atoll-brightness-symbolic", "Brightness", false);
         let sliders = gtk::Box::builder()
             .orientation(Orientation::Vertical)
-            .spacing(14)
-            .width_request(180)
-            .valign(Align::Center)
+            .spacing(16)
+            .width_request(196)
+            .valign(Align::Fill)
+            .css_classes(["panel"])
             .build();
         sliders.append(&volume.row);
         sliders.append(&brightness.row);
@@ -108,7 +109,7 @@ impl ControlsCard {
         grid.attach(&power.root, 1, 1, 1, 1);
         grid.attach(&dnd.root, 0, 2, 1, 1);
         grid.attach(&lock.root, 1, 2, 1, 1);
-        let main = gtk::Box::builder().spacing(20).build();
+        let main = gtk::Box::builder().spacing(16).build();
         main.append(&sliders);
         main.append(&grid);
 
